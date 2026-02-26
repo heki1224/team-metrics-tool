@@ -57,31 +57,34 @@ async function jiraFetch<T>(path: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export async function collectJiraTickets(): Promise<void> {
-  const projectKey = process.env.JIRA_PROJECT_KEY;
-  if (!projectKey) {
-    console.warn("[Jira] JIRA_PROJECT_KEY is not set, skipping");
-    return;
-  }
-
-  // Fetch bugs and incident tickets
+// 1つのプロジェクトに対してチケットを収集する内部関数
+async function collectTicketsForProject(projectKey: string): Promise<void> {
   const issueTypes = ["Bug", "Incident", "Story", "Task"];
-  let baseJql = `project = "${projectKey}" AND issuetype in (${issueTypes.map((t) => `"${t}"`).join(",")})`;
+
+  // 初回取得期間の上限（JIRA_INITIAL_FETCH_DAYS、デフォルト90日）
+  const initialFetchDays = parseInt(process.env.JIRA_INITIAL_FETCH_DAYS ?? "90", 10);
 
   const latestTicket = await prisma.jiraTicket.findFirst({
     where: { projectKey },
     orderBy: { syncedAt: "desc" },
   });
 
+  let baseJql = `project = "${projectKey}" AND issuetype in (${issueTypes.map((t) => `"${t}"`).join(",")})`;
+
   if (latestTicket) {
-    // 1日のマージンを持たせて差分同期（フォーマット：yyyy-MM-dd HH:mm）
+    // 差分同期：前回同期日時から1日のマージンを持たせて取得
     const since = new Date(latestTicket.syncedAt.getTime() - 24 * 60 * 60 * 1000);
     const formattedDate = since.toISOString().replace("T", " ").substring(0, 16);
     baseJql += ` AND updated >= "${formattedDate}"`;
+  } else {
+    // 初回取得：JIRA_INITIAL_FETCH_DAYS 日以内のチケットのみ取得
+    const since = new Date(Date.now() - initialFetchDays * 24 * 60 * 60 * 1000);
+    const formattedDate = since.toISOString().replace("T", " ").substring(0, 16);
+    baseJql += ` AND updated >= "${formattedDate}"`;
+    console.log(`[Jira] 初回取得: 過去${initialFetchDays}日分のチケットを取得します (project: ${projectKey})`);
   }
 
   const jql = `${baseJql} ORDER BY created DESC`;
-
   let startAt = 0;
   const maxResults = 100;
 
@@ -96,7 +99,7 @@ export async function collectJiraTickets(): Promise<void> {
 
     for (const issue of data.issues) {
       const f = issue.fields;
-      // story points may be in customfield_10016 (common Jira field)
+      // story points は customfield_10016 (一般的な Jira カスタムフィールド) にある場合がある
       const storyPoints =
         (f.story_points as number | null) ??
         (f.customfield_10016 as number | null) ??
@@ -135,7 +138,7 @@ export async function collectJiraTickets(): Promise<void> {
     startAt += maxResults;
   }
 
-  // Deletion check (Soft delete)
+  // 論理削除チェック（Jira 側で削除されたチケットを soft delete 処理）
   const activeTickets = await prisma.jiraTicket.findMany({
     where: { projectKey, isDeleted: false },
     select: { key: true },
@@ -159,9 +162,25 @@ export async function collectJiraTickets(): Promise<void> {
         });
       }
     } catch (e) {
-      console.warn(`[Jira] Failed to check deleted tickets:`, e);
+      console.warn(`[Jira] 削除チェック失敗:`, e);
     }
   }
 
-  console.log(`[Jira] Synced tickets for project ${projectKey}`);
+  console.log(`[Jira] project ${projectKey} のチケット同期が完了しました`);
+}
+
+export async function collectJiraTickets(): Promise<void> {
+  // カンマ区切りで複数プロジェクトキーを指定可能
+  const projectKeysRaw = process.env.JIRA_PROJECT_KEY;
+  if (!projectKeysRaw) {
+    console.warn("[Jira] JIRA_PROJECT_KEY が設定されていません。Jira 同期をスキップします");
+    return;
+  }
+
+  const projectKeys = projectKeysRaw.split(",").map((k) => k.trim()).filter(Boolean);
+  console.log(`[Jira] ${projectKeys.length} プロジェクトを同期します: ${projectKeys.join(", ")}`);
+
+  for (const projectKey of projectKeys) {
+    await collectTicketsForProject(projectKey);
+  }
 }
