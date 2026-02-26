@@ -52,9 +52,11 @@ async function jiraFetch<T>(path: string, retries = 3): Promise<T> {
   // レート制限（429）の場合は指数バックオフでリトライ
   if (res.status === 429 && retries > 0) {
     const retryAfter = res.headers.get("Retry-After");
-    const waitMs = retryAfter
-      ? parseInt(retryAfter, 10) * 1000
-      : (4 - retries) * 30000; // 30秒 → 60秒 → 90秒
+    // Retry-After が短すぎる場合に備え、固定バックオフ（30/60/90秒）を下限として保証
+    const waitMs = Math.max(
+      retryAfter ? parseInt(retryAfter, 10) * 1000 : 0,
+      (4 - retries) * 30000
+    );
     console.warn(`[Jira] レート制限 (429)。${waitMs / 1000}秒後にリトライします... (残り${retries}回)`);
     await new Promise((resolve) => setTimeout(resolve, waitMs));
     return jiraFetch<T>(path, retries - 1);
