@@ -97,7 +97,7 @@ async function collectTicketsForProject(projectKey: string): Promise<void> {
 
   const jql = `${baseJql} ORDER BY created DESC`;
   let startAt = 0;
-  const maxResults = 100;
+  const maxResults = 25; // レート制限対策のため、少なめの件数で取得
 
   while (true) {
     const encodedJql = encodeURIComponent(jql);
@@ -108,8 +108,8 @@ async function collectTicketsForProject(projectKey: string): Promise<void> {
 
     if (data.issues.length === 0) break;
 
-    // レート制限を避けるため、ページ間に 1 秒のインターバルを設ける
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    // レート制限を避けるため、ページ間に 2 秒のインターバルを設ける
+    await new Promise((resolve) => setTimeout(resolve, 2000));
 
     for (const issue of data.issues) {
       const f = issue.fields;
