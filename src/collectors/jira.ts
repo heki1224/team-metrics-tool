@@ -92,7 +92,7 @@ async function collectTicketsForProject(projectKey: string): Promise<void> {
     const encodedJql = encodeURIComponent(jql);
     const fields = "summary,issuetype,status,priority,assignee,reporter,created,updated,resolutiondate,labels,story_points,customfield_10016";
     const data = await jiraFetch<JiraSearchResponse>(
-      `/search?jql=${encodedJql}&startAt=${startAt}&maxResults=${maxResults}&fields=${fields}`
+      `/search/jql?jql=${encodedJql}&startAt=${startAt}&maxResults=${maxResults}&fields=${fields}`
     );
 
     if (data.issues.length === 0) break;
@@ -150,7 +150,7 @@ async function collectTicketsForProject(projectKey: string): Promise<void> {
     const jqlCheck = `issueKey in (${keys.join(",")})`;
     try {
       const data = await jiraFetch<JiraSearchResponse>(
-        `/search?jql=${encodeURIComponent(jqlCheck)}&fields=id,key&maxResults=100`
+        `/search/jql?jql=${encodeURIComponent(jqlCheck)}&fields=id,key&maxResults=100`
       );
       const existingKeys = new Set(data.issues.map((issue) => issue.key));
       const deletedKeys = keys.filter((k) => !existingKeys.has(k));
