@@ -71,7 +71,7 @@ interface CalendarEventsResponse {
   nextPageToken?: string;
 }
 
-export async function collectCalendarEvents(periodDays = 30): Promise<void> {
+export async function collectCalendarEvents(): Promise<void> {
   if (!isGoogleCalendarConfigured()) {
     console.warn("[Google Calendar] Credentials not configured, skipping");
     return;
@@ -80,9 +80,12 @@ export async function collectCalendarEvents(periodDays = 30): Promise<void> {
   const calendarId = process.env.GOOGLE_CALENDAR_ID ?? "primary";
   const accessToken = await getAccessToken();
 
+  // 初回取得期間の上限（CALENDAR_INITIAL_FETCH_DAYS、デフォルト90日）
+  const initialFetchDays = parseInt(process.env.CALENDAR_INITIAL_FETCH_DAYS ?? "90", 10);
+
   const timeMax = new Date();
 
-  // Fetch the latest event to determine timeMin (differential sync)
+  // 最新イベントを確認して差分同期の timeMin を決定
   const latestEvent = await prisma.calendarEvent.findFirst({
     where: { calendarId },
     orderBy: { syncedAt: 'desc' },
@@ -90,10 +93,12 @@ export async function collectCalendarEvents(periodDays = 30): Promise<void> {
 
   const timeMin = new Date();
   if (latestEvent) {
-    // Overlap slightly to avoid missing edge-case events (e.g. 5 minutes)
+    // エッジケースを避けるために少し重複して取得（5分間のマージン）
     timeMin.setTime(latestEvent.syncedAt.getTime() - 5 * 60 * 1000);
   } else {
-    timeMin.setDate(timeMin.getDate() - periodDays);
+    // 初回取得：CELENDAR_INITIAL_FETCH_DAYS 日分のイベントのみ取得
+    timeMin.setDate(timeMin.getDate() - initialFetchDays);
+    console.log(`[Google Calendar] 初回取得: 過去${initialFetchDays}日分のイベントを取得します`);
   }
 
   const baseUrl = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`;

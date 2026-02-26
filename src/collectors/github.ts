@@ -24,6 +24,16 @@ export async function collectDeployments(repo: string): Promise<void> {
   const org = process.env.GITHUB_ORG;
   if (!org) throw new Error("GITHUB_ORG is not set");
 
+  // 初回取得期間の上限（GITHUB_INITIAL_FETCH_DAYS、デフォルト90日）
+  const initialFetchDays = parseInt(process.env.GITHUB_INITIAL_FETCH_DAYS ?? "90", 10);
+  const latestDeployment = await prisma.deployment.findFirst({
+    where: { repo },
+    orderBy: { syncedAt: "desc" },
+  });
+  const since = latestDeployment
+    ? new Date(latestDeployment.syncedAt.getTime() - 24 * 60 * 60 * 1000)
+    : new Date(Date.now() - initialFetchDays * 24 * 60 * 60 * 1000);
+
   let page = 1;
   while (true) {
     const { data } = await octokit.repos.listDeployments({
@@ -34,8 +44,11 @@ export async function collectDeployments(repo: string): Promise<void> {
     });
     if (data.length === 0) break;
 
+    let stoppedEarly = false;
     for (const d of data) {
-      // Get the latest status for this deployment
+      if (new Date(d.created_at) < since) { stoppedEarly = true; break; }
+
+      // デプロイの最新ステータスを取得
       let status = "pending";
       try {
         const { data: statuses } = await octokit.repos.listDeploymentStatuses({
@@ -67,7 +80,7 @@ export async function collectDeployments(repo: string): Promise<void> {
         },
       });
     }
-    if (data.length < 100) break;
+    if (data.length < 100 || stoppedEarly) break;
     page++;
   }
 }
@@ -75,6 +88,16 @@ export async function collectDeployments(repo: string): Promise<void> {
 export async function collectReleases(repo: string): Promise<void> {
   const org = process.env.GITHUB_ORG;
   if (!org) throw new Error("GITHUB_ORG is not set");
+
+  // 初回取得期間の上限（GITHUB_INITIAL_FETCH_DAYS、デフォルト90日）
+  const initialFetchDays = parseInt(process.env.GITHUB_INITIAL_FETCH_DAYS ?? "90", 10);
+  const latestRelease = await prisma.deployment.findFirst({
+    where: { repo, id: { startsWith: "release-" } },
+    orderBy: { syncedAt: "desc" },
+  });
+  const since = latestRelease
+    ? new Date(latestRelease.syncedAt.getTime() - 24 * 60 * 60 * 1000)
+    : new Date(Date.now() - initialFetchDays * 24 * 60 * 60 * 1000);
 
   let page = 1;
   while (true) {
@@ -86,8 +109,10 @@ export async function collectReleases(repo: string): Promise<void> {
     });
     if (data.length === 0) break;
 
+    let stoppedEarly = false;
     for (const r of data) {
       if (r.draft) continue;
+      if (new Date(r.created_at) < since) { stoppedEarly = true; break; }
       const releaseId = `release-${r.id}`;
       await prisma.deployment.upsert({
         where: { id: releaseId },
@@ -106,7 +131,7 @@ export async function collectReleases(repo: string): Promise<void> {
         },
       });
     }
-    if (data.length < 100) break;
+    if (data.length < 100 || stoppedEarly) break;
     page++;
   }
 }
@@ -115,6 +140,9 @@ export async function collectPullRequests(repo: string): Promise<void> {
   const org = process.env.GITHUB_ORG;
   if (!org) throw new Error("GITHUB_ORG is not set");
 
+  // 初回取得期間の上限（GITHUB_INITIAL_FETCH_DAYS、デフォルト90日）
+  const initialFetchDays = parseInt(process.env.GITHUB_INITIAL_FETCH_DAYS ?? "90", 10);
+
   const latestPR = await prisma.pullRequest.findFirst({
     where: { repo },
     orderBy: { syncedAt: "desc" },
@@ -122,7 +150,7 @@ export async function collectPullRequests(repo: string): Promise<void> {
 
   const since = latestPR
     ? new Date(latestPR.syncedAt.getTime() - 24 * 60 * 60 * 1000)
-    : new Date(0);
+    : new Date(Date.now() - initialFetchDays * 24 * 60 * 60 * 1000);
 
   let cursor: string | null = null;
   let hasNextPage = true;
