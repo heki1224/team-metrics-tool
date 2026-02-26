@@ -1,0 +1,121 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
+
+vi.mock("../../db/client", () => ({ prisma: prismaMock }));
+
+// fetch をグローバルモック
+const fetchMock = vi.fn();
+vi.stubGlobal("fetch", fetchMock);
+
+import { collectJiraTickets } from "../jira";
+
+const sampleIssue = {
+  id: "10001",
+  key: "TEST-1",
+  fields: {
+    summary: "Test issue",
+    issuetype: { name: "Bug" },
+    status: { name: "Done" },
+    priority: { name: "High" },
+    assignee: { displayName: "User 1" },
+    reporter: { displayName: "User 2" },
+    created: "2024-01-01T00:00:00.000Z",
+    updated: "2024-01-02T00:00:00.000Z",
+    resolutiondate: "2024-01-02T00:00:00.000Z",
+    labels: ["backend"],
+    story_points: null,
+    customfield_10016: 5,
+  },
+};
+
+function makeOkResponse(
+  issues: unknown[],
+  total: number,
+  startAt = 0
+) {
+  return {
+    ok: true,
+    json: async () => ({ issues, total, startAt, maxResults: 100 }),
+    text: async () => "",
+  };
+}
+
+describe("jira collector", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetPrismaMock();
+    process.env.JIRA_BASE_URL = "https://test.atlassian.net";
+    process.env.JIRA_EMAIL = "test@example.com";
+    process.env.JIRA_API_TOKEN = "test-token";
+    process.env.JIRA_PROJECT_KEY = "TEST";
+    delete process.env.ALLOWED_JIRA_DOMAINS;
+
+    prismaMock.jiraTicket.findMany.mockResolvedValue([]);
+    prismaMock.jiraTicket.updateMany.mockResolvedValue({ count: 0 } as any);
+  });
+
+  it("credentials 未設定なら Error をスロー", async () => {
+    delete process.env.JIRA_BASE_URL;
+
+    await expect(collectJiraTickets()).rejects.toThrow(
+      "Jira credentials not configured"
+    );
+  });
+
+  it("fetch が ok=false（400）なら Error をスロー", async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 400,
+      text: async () => "Bad Request",
+    });
+
+    await expect(collectJiraTickets()).rejects.toThrow("Jira API error 400");
+  });
+
+  it("total > maxResults のとき複数ページをフェッチする", async () => {
+    const page1Issues = Array.from({ length: 100 }, (_, i) => ({
+      ...sampleIssue,
+      id: String(10000 + i),
+      key: `TEST-${i}`,
+    }));
+    const page2Issues = Array.from({ length: 50 }, (_, i) => ({
+      ...sampleIssue,
+      id: String(20000 + i),
+      key: `TEST-${100 + i}`,
+    }));
+
+    fetchMock
+      .mockResolvedValueOnce(makeOkResponse(page1Issues, 150, 0))
+      .mockResolvedValueOnce(makeOkResponse(page2Issues, 150, 100));
+
+    prismaMock.jiraTicket.upsert.mockResolvedValue({} as any);
+
+    await collectJiraTickets();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(prismaMock.jiraTicket.upsert).toHaveBeenCalledTimes(150);
+  });
+
+  it("JIRA_BASE_URL が非 atlassian.net なら SSRF エラー", async () => {
+    process.env.JIRA_BASE_URL = "https://evil.example.com";
+
+    await expect(collectJiraTickets()).rejects.toThrow(/atlassian\.net/);
+    // fetch は呼ばれない
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("customfield_10016 から storyPoints を取得する", async () => {
+    fetchMock.mockResolvedValueOnce(makeOkResponse([sampleIssue], 1));
+    prismaMock.jiraTicket.upsert.mockResolvedValueOnce({} as any);
+
+    await collectJiraTickets();
+
+    expect(prismaMock.jiraTicket.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({ storyPoints: 5 }),
+      })
+    );
+  });
+});

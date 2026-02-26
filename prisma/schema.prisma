@@ -1,0 +1,137 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// GitHub Deployments
+model Deployment {
+  id          String   @id
+  repo        String
+  environment String
+  status      String
+  createdAt   DateTime
+  updatedAt   DateTime
+  sha         String?
+  syncedAt    DateTime @default(now())
+
+  @@index([repo, createdAt])
+}
+
+// GitHub Pull Requests
+model PullRequest {
+  id             Int      @id
+  repo           String
+  number         Int
+  title          String
+  state          String
+  authorLogin    String
+  createdAt      DateTime
+  mergedAt       DateTime?
+  closedAt       DateTime?
+  mergeCommitSha String?
+  additions      Int      @default(0)
+  deletions      Int      @default(0)
+  changedFiles   Int      @default(0)
+  isBugFix       Boolean  @default(false)
+  syncedAt       DateTime @default(now())
+
+  reviews  PRReview[]
+  comments PRComment[]
+
+  @@index([repo, createdAt])
+  @@index([repo, mergedAt])
+}
+
+// GitHub PR Reviews
+model PRReview {
+  id            Int         @id
+  pullRequestId Int
+  pullRequest   PullRequest @relation(fields: [pullRequestId], references: [id])
+  reviewerLogin String
+  state         String
+  submittedAt   DateTime?
+  syncedAt      DateTime    @default(now())
+}
+
+// GitHub PR Comments
+model PRComment {
+  id            Int         @id
+  pullRequestId Int
+  pullRequest   PullRequest @relation(fields: [pullRequestId], references: [id])
+  authorLogin   String
+  createdAt     DateTime
+  syncedAt      DateTime    @default(now())
+}
+
+// GitHub Commits
+model Commit {
+  sha         String   @id
+  repo        String
+  message     String
+  authorLogin String?
+  authorName  String
+  committedAt DateTime
+  additions   Int      @default(0)
+  deletions   Int      @default(0)
+  syncedAt    DateTime @default(now())
+
+  @@index([repo, committedAt])
+}
+
+// Jira Tickets
+model JiraTicket {
+  id          String   @id
+  key         String   @unique
+  projectKey  String
+  summary     String
+  issueType   String
+  status      String
+  priority    String?
+  assignee    String?
+  reporter    String?
+  createdAt   DateTime
+  updatedAt   DateTime
+  resolvedAt  DateTime?
+  labels      String   @default("[]") // JSON array as string
+  storyPoints Float?
+  isDeleted   Boolean  @default(false)
+  syncedAt    DateTime @default(now())
+
+  @@index([projectKey, createdAt])
+  @@index([projectKey, resolvedAt])
+}
+
+// Google Calendar Events
+model CalendarEvent {
+  id             String   @id
+  calendarId     String
+  summary        String
+  startTime      DateTime
+  endTime        DateTime
+  isAllDay       Boolean  @default(false)
+  attendeeCount  Int      @default(0)
+  attendeeStatus String   @default("accepted") // accepted | declined | tentative | needsAction
+  isDeleted      Boolean  @default(false)
+  syncedAt       DateTime @default(now())
+
+  @@index([calendarId, startTime])
+  @@index([startTime])
+}
+
+// Sync log for tracking data collection
+model SyncLog {
+  id        Int      @id @default(autoincrement())
+  source    String   // "github" | "jira"
+  repo      String?
+  startedAt DateTime @default(now())
+  endedAt   DateTime?
+  status    String   // "running" | "success" | "error"
+  message   String?
+}

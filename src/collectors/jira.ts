@@ -1,0 +1,167 @@
+import { prisma } from "../db/client";
+import { validateJiraUrl } from "../lib/validateEnv";
+
+interface JiraIssue {
+  id: string;
+  key: string;
+  fields: {
+    summary: string;
+    issuetype: { name: string };
+    status: { name: string };
+    priority?: { name: string } | null;
+    assignee?: { displayName: string } | null;
+    reporter?: { displayName: string } | null;
+    created: string;
+    updated: string;
+    resolutiondate?: string | null;
+    labels: string[];
+    story_points?: number | null;
+    [key: string]: unknown;
+  };
+}
+
+interface JiraSearchResponse {
+  issues: JiraIssue[];
+  total: number;
+  startAt: number;
+  maxResults: number;
+}
+
+async function jiraFetch<T>(path: string): Promise<T> {
+  const baseUrl = process.env.JIRA_BASE_URL;
+  const email = process.env.JIRA_EMAIL;
+  const token = process.env.JIRA_API_TOKEN;
+
+  if (!baseUrl || !email || !token) {
+    throw new Error("Jira credentials not configured");
+  }
+
+  validateJiraUrl(baseUrl);
+
+  const credentials = Buffer.from(`${email}:${token}`).toString("base64");
+  const url = `${baseUrl}/rest/api/3${path}`;
+
+  const res = await fetch(url, {
+    headers: {
+      Authorization: `Basic ${credentials}`,
+      Accept: "application/json",
+      "Content-Type": "application/json",
+    },
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Jira API error ${res.status}: ${text}`);
+  }
+
+  return res.json() as Promise<T>;
+}
+
+export async function collectJiraTickets(): Promise<void> {
+  const projectKey = process.env.JIRA_PROJECT_KEY;
+  if (!projectKey) {
+    console.warn("[Jira] JIRA_PROJECT_KEY is not set, skipping");
+    return;
+  }
+
+  // Fetch bugs and incident tickets
+  const issueTypes = ["Bug", "Incident", "Story", "Task"];
+  let baseJql = `project = "${projectKey}" AND issuetype in (${issueTypes.map((t) => `"${t}"`).join(",")})`;
+
+  const latestTicket = await prisma.jiraTicket.findFirst({
+    where: { projectKey },
+    orderBy: { syncedAt: "desc" },
+  });
+
+  if (latestTicket) {
+    // 1日のマージンを持たせて差分同期（フォーマット：yyyy-MM-dd HH:mm）
+    const since = new Date(latestTicket.syncedAt.getTime() - 24 * 60 * 60 * 1000);
+    const formattedDate = since.toISOString().replace("T", " ").substring(0, 16);
+    baseJql += ` AND updated >= "${formattedDate}"`;
+  }
+
+  const jql = `${baseJql} ORDER BY created DESC`;
+
+  let startAt = 0;
+  const maxResults = 100;
+
+  while (true) {
+    const encodedJql = encodeURIComponent(jql);
+    const fields = "summary,issuetype,status,priority,assignee,reporter,created,updated,resolutiondate,labels,story_points,customfield_10016";
+    const data = await jiraFetch<JiraSearchResponse>(
+      `/search?jql=${encodedJql}&startAt=${startAt}&maxResults=${maxResults}&fields=${fields}`
+    );
+
+    if (data.issues.length === 0) break;
+
+    for (const issue of data.issues) {
+      const f = issue.fields;
+      // story points may be in customfield_10016 (common Jira field)
+      const storyPoints =
+        (f.story_points as number | null) ??
+        (f.customfield_10016 as number | null) ??
+        null;
+
+      await prisma.jiraTicket.upsert({
+        where: { id: issue.id },
+        create: {
+          id: issue.id,
+          key: issue.key,
+          projectKey,
+          summary: f.summary,
+          issueType: f.issuetype.name,
+          status: f.status.name,
+          priority: f.priority?.name ?? null,
+          assignee: f.assignee?.displayName ?? null,
+          reporter: f.reporter?.displayName ?? null,
+          createdAt: new Date(f.created),
+          updatedAt: new Date(f.updated),
+          resolvedAt: f.resolutiondate ? new Date(f.resolutiondate) : null,
+          labels: JSON.stringify(f.labels ?? []),
+          storyPoints,
+        },
+        update: {
+          status: f.status.name,
+          updatedAt: new Date(f.updated),
+          resolvedAt: f.resolutiondate ? new Date(f.resolutiondate) : null,
+          storyPoints,
+          isDeleted: false,
+          syncedAt: new Date(),
+        },
+      });
+    }
+
+    if (startAt + data.issues.length >= data.total) break;
+    startAt += maxResults;
+  }
+
+  // Deletion check (Soft delete)
+  const activeTickets = await prisma.jiraTicket.findMany({
+    where: { projectKey, isDeleted: false },
+    select: { key: true },
+  });
+
+  for (let i = 0; i < activeTickets.length; i += 100) {
+    const chunk = activeTickets.slice(i, i + 100);
+    const keys = chunk.map((t) => t.key);
+    const jqlCheck = `issueKey in (${keys.join(",")})`;
+    try {
+      const data = await jiraFetch<JiraSearchResponse>(
+        `/search?jql=${encodeURIComponent(jqlCheck)}&fields=id,key&maxResults=100`
+      );
+      const existingKeys = new Set(data.issues.map((issue) => issue.key));
+      const deletedKeys = keys.filter((k) => !existingKeys.has(k));
+
+      if (deletedKeys.length > 0) {
+        await prisma.jiraTicket.updateMany({
+          where: { key: { in: deletedKeys } },
+          data: { isDeleted: true, syncedAt: new Date() },
+        });
+      }
+    } catch (e) {
+      console.warn(`[Jira] Failed to check deleted tickets:`, e);
+    }
+  }
+
+  console.log(`[Jira] Synced tickets for project ${projectKey}`);
+}
