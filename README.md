@@ -14,9 +14,11 @@
 ## Screenshots
 
 ### Full Dashboard
+
 ![Full Dashboard](docs/screenshots/dashboard-full.png)
 
 ### E — Efficiency (with Google Calendar integration)
+
 ![E — Efficiency Card](docs/screenshots/space-efficiency-card.png)
 
 ---
@@ -220,12 +222,14 @@ Edit `.env`:
 GITHUB_TOKEN=ghp_your_token
 GITHUB_ORG=your-org-name
 GITHUB_REPOS=repo1,repo2,repo3
+GITHUB_INITIAL_FETCH_DAYS=90    # Max days of history to fetch on first run (default: 90)
 
 # Jira (optional)
 JIRA_BASE_URL=https://your-domain.atlassian.net
 JIRA_EMAIL=your-email@example.com
 JIRA_API_TOKEN=your_api_token
-JIRA_PROJECT_KEY=PROJ
+JIRA_PROJECT_KEY=PROJ1,PROJ2    # Comma-separated list of project keys
+JIRA_INITIAL_FETCH_DAYS=90      # Max days of history to fetch on first run (default: 90)
 
 # Custom Jira SSRF allowed domains (optional, default: atlassian.net)
 # ALLOWED_JIRA_DOMAINS=atlassian.net,custom-domain.com
@@ -236,6 +240,7 @@ GOOGLE_CLIENT_SECRET=your-client-secret
 GOOGLE_REFRESH_TOKEN=your-refresh-token
 GOOGLE_CALENDAR_ID=primary
 CALENDAR_TIMEZONE=Asia/Tokyo
+CALENDAR_INITIAL_FETCH_DAYS=90  # Max days of history to fetch on first run (default: 90)
 
 # DB (default is fine)
 DATABASE_URL="file:./dev.db"
@@ -287,7 +292,7 @@ Manual sync is available via `POST /api/sync` or the "Sync Now" button in the UI
 ## Tests
 
 ```bash
-npm test              # Run all tests (59 tests)
+npm test              # Run all tests (67 tests)
 npm run test:watch    # Watch mode
 npm run test:coverage # Coverage report
 ```
@@ -298,10 +303,10 @@ npm run test:coverage # Coverage report
 src/
   metrics/__tests__/
     four-keys.test.ts          (6 tests) — DORA metric calculations
-    space.test.ts              (5 tests) — SPACE score calculations
+    space.test.ts              (6 tests) — SPACE score calculations
   collectors/__tests__/
-    github.test.ts             (7 tests) — GitHub collector
-    jira.test.ts               (5 tests) — Jira collector + SSRF validation
+    github.test.ts             (8 tests) — GitHub collector + initial fetch period
+    jira.test.ts               (8 tests) — Jira collector + multi-project + SSRF validation
     google-calendar.test.ts    (9 tests) — Google Calendar collector
   lib/__tests__/
     rateLimit.test.ts          (5 tests) — Rate limiter + cleanup behavior

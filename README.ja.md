@@ -14,9 +14,11 @@
 ## スクリーンショット
 
 ### ダッシュボード全体
+
 ![ダッシュボード全体](docs/screenshots/dashboard-full.png)
 
 ### E — Efficiency（Google Calendar 連携時）
+
 ![E — Efficiency カード](docs/screenshots/space-efficiency-card.png)
 
 ---
@@ -220,12 +222,14 @@ cp .env.example .env
 GITHUB_TOKEN=ghp_your_token
 GITHUB_ORG=your-org-name
 GITHUB_REPOS=repo1,repo2,repo3
+GITHUB_INITIAL_FETCH_DAYS=90    # 初回取得時の上限日数（デフォルト90日）
 
 # Jira（任意）
 JIRA_BASE_URL=https://your-domain.atlassian.net
 JIRA_EMAIL=your-email@example.com
 JIRA_API_TOKEN=your_api_token
-JIRA_PROJECT_KEY=PROJ
+JIRA_PROJECT_KEY=PROJ1,PROJ2    # カンマ区切りで複数プロジェクトを指定可能
+JIRA_INITIAL_FETCH_DAYS=90      # 初回取得時の上限日数（デフォルト90日）
 
 # Jira SSRF 許可ドメインのカスタマイズ（任意。デフォルト: atlassian.net）
 # ALLOWED_JIRA_DOMAINS=atlassian.net,custom-domain.com
@@ -236,6 +240,7 @@ GOOGLE_CLIENT_SECRET=your-client-secret
 GOOGLE_REFRESH_TOKEN=your-refresh-token
 GOOGLE_CALENDAR_ID=primary
 CALENDAR_TIMEZONE=Asia/Tokyo
+CALENDAR_INITIAL_FETCH_DAYS=90  # 初回取得時の上限日数（デフォルト90日）
 
 # DB（デフォルトのままでOK）
 DATABASE_URL="file:./dev.db"

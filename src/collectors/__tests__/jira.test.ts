@@ -51,6 +51,7 @@ describe("jira collector", () => {
     process.env.JIRA_API_TOKEN = "test-token";
     process.env.JIRA_PROJECT_KEY = "TEST";
     delete process.env.ALLOWED_JIRA_DOMAINS;
+    delete process.env.JIRA_INITIAL_FETCH_DAYS;
 
     prismaMock.jiraTicket.findMany.mockResolvedValue([]);
     prismaMock.jiraTicket.updateMany.mockResolvedValue({ count: 0 } as any);
@@ -117,5 +118,44 @@ describe("jira collector", () => {
         create: expect.objectContaining({ storyPoints: 5 }),
       })
     );
+  });
+
+  it("/search/jql エンドポイントを使用する", async () => {
+    fetchMock.mockResolvedValueOnce(makeOkResponse([sampleIssue], 1));
+    prismaMock.jiraTicket.upsert.mockResolvedValueOnce({} as any);
+
+    await collectJiraTickets();
+
+    // 廃止された /search ではなく /search/jql が使われることを確認
+    const calledUrl = fetchMock.mock.calls[0][0] as string;
+    expect(calledUrl).toContain("/search/jql");
+    expect(calledUrl).not.toContain("/search?jql");
+  });
+
+  it("カンマ区切りの複数プロジェクトキーをそれぞれ同期する", async () => {
+    process.env.JIRA_PROJECT_KEY = "PROJ1,PROJ2";
+    // PROJ1 と PROJ2 それぞれで: 検索1回 + 削除チェック用 findMany（空）
+    fetchMock
+      .mockResolvedValueOnce(makeOkResponse([{ ...sampleIssue, key: "PROJ1-1" }], 1))  // PROJ1 search
+      .mockResolvedValueOnce(makeOkResponse([{ ...sampleIssue, key: "PROJ2-1" }], 1)); // PROJ2 search
+    prismaMock.jiraTicket.upsert.mockResolvedValue({} as any);
+
+    await collectJiraTickets();
+
+    // 2プロジェクト分のチケットが upsert される
+    expect(prismaMock.jiraTicket.upsert).toHaveBeenCalledTimes(2);
+  });
+
+  it("初回取得時（DBにデータなし）は JIRA_INITIAL_FETCH_DAYS 日分のみ取得する", async () => {
+    process.env.JIRA_INITIAL_FETCH_DAYS = "30";
+    prismaMock.jiraTicket.findFirst.mockResolvedValue(null); // 初回
+    fetchMock.mockResolvedValueOnce(makeOkResponse([], 0));
+
+    await collectJiraTickets();
+
+    // JQL に 30日以内のフィルターが含まれることを確認
+    const calledUrl = fetchMock.mock.calls[0][0] as string;
+    const jql = decodeURIComponent(calledUrl.split("jql=")[1].split("&")[0]);
+    expect(jql).toContain("updated >=");
   });
 });

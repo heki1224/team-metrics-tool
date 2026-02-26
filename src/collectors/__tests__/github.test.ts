@@ -40,6 +40,7 @@ describe("github collector", () => {
     vi.resetAllMocks();
     resetPrismaMock();
     process.env.GITHUB_ORG = "test-org";
+    delete process.env.GITHUB_INITIAL_FETCH_DAYS;
   });
 
   it("listDeployments の結果で deployment.upsert が呼ばれる", async () => {
@@ -215,5 +216,42 @@ describe("github collector", () => {
 
     await expect(collectPullRequests("test-repo")).rejects.toThrow("API rate limit exceeded");
     expect(prismaMock.pullRequest.upsert).toHaveBeenCalledTimes(0);
+  });
+
+  it("初回取得時（DBにデータなし）は GITHUB_INITIAL_FETCH_DAYS 日分のみ PR を取得する", async () => {
+    process.env.GITHUB_INITIAL_FETCH_DAYS = "30";
+    prismaMock.pullRequest.findFirst.mockResolvedValue(null); // 初回
+
+    // 30日以内の PR のみ返す（since より新しい）
+    const recentDate = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString();
+    octokitMethods.graphql.mockResolvedValueOnce({
+      repository: {
+        pullRequests: {
+          pageInfo: { hasNextPage: false, endCursor: null },
+          nodes: [
+            {
+              databaseId: 1,
+              number: 1,
+              title: "Recent PR",
+              state: "CLOSED",
+              updatedAt: recentDate,
+              author: { login: "user1" },
+              createdAt: recentDate,
+              mergedAt: recentDate,
+              closedAt: recentDate,
+              mergeCommit: { oid: "sha1" },
+              labels: { nodes: [] },
+              reviews: { nodes: [] },
+            },
+          ],
+        },
+      },
+    });
+    prismaMock.pullRequest.upsert.mockResolvedValueOnce({ id: 1 } as any);
+
+    await collectPullRequests("test-repo");
+
+    // 30日以内の PR は upsert される
+    expect(prismaMock.pullRequest.upsert).toHaveBeenCalledTimes(1);
   });
 });
