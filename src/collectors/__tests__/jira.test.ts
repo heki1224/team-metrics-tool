@@ -32,12 +32,12 @@ const sampleIssue = {
 
 function makeOkResponse(
   issues: unknown[],
-  total: number,
-  startAt = 0
+  nextPageToken?: string,
+  isLast = true
 ) {
   return {
     ok: true,
-    json: async () => ({ issues, total, startAt, maxResults: 100 }),
+    json: async () => ({ issues, nextPageToken, isLast }),
     text: async () => "",
   };
 }
@@ -75,7 +75,7 @@ describe("jira collector", () => {
     await expect(collectJiraTickets()).rejects.toThrow("Jira API error 400");
   });
 
-  it("total > maxResults のとき複数ページをフェッチする", async () => {
+  it("nextPageToken があるとき複数ページをフェッチする", async () => {
     const page1Issues = Array.from({ length: 100 }, (_, i) => ({
       ...sampleIssue,
       id: String(10000 + i),
@@ -88,8 +88,8 @@ describe("jira collector", () => {
     }));
 
     fetchMock
-      .mockResolvedValueOnce(makeOkResponse(page1Issues, 150, 0))
-      .mockResolvedValueOnce(makeOkResponse(page2Issues, 150, 100));
+      .mockResolvedValueOnce(makeOkResponse(page1Issues, "token-page2", false)) // ページ 1: isLast=false
+      .mockResolvedValueOnce(makeOkResponse(page2Issues, undefined, true));      // ページ 2: isLast=true
 
     prismaMock.jiraTicket.upsert.mockResolvedValue({} as any);
 
@@ -108,7 +108,7 @@ describe("jira collector", () => {
   });
 
   it("customfield_10016 から storyPoints を取得する", async () => {
-    fetchMock.mockResolvedValueOnce(makeOkResponse([sampleIssue], 1));
+    fetchMock.mockResolvedValueOnce(makeOkResponse([sampleIssue]));
     prismaMock.jiraTicket.upsert.mockResolvedValueOnce({} as any);
 
     await collectJiraTickets();
@@ -121,7 +121,7 @@ describe("jira collector", () => {
   });
 
   it("/search/jql エンドポイントを使用する", async () => {
-    fetchMock.mockResolvedValueOnce(makeOkResponse([sampleIssue], 1));
+    fetchMock.mockResolvedValueOnce(makeOkResponse([sampleIssue]));
     prismaMock.jiraTicket.upsert.mockResolvedValueOnce({} as any);
 
     await collectJiraTickets();
@@ -136,8 +136,8 @@ describe("jira collector", () => {
     process.env.JIRA_PROJECT_KEY = "PROJ1,PROJ2";
     // PROJ1 と PROJ2 それぞれで: 検索1回 + 削除チェック用 findMany（空）
     fetchMock
-      .mockResolvedValueOnce(makeOkResponse([{ ...sampleIssue, key: "PROJ1-1" }], 1))  // PROJ1 search
-      .mockResolvedValueOnce(makeOkResponse([{ ...sampleIssue, key: "PROJ2-1" }], 1)); // PROJ2 search
+      .mockResolvedValueOnce(makeOkResponse([{ ...sampleIssue, key: "PROJ1-1" }]))  // PROJ1 search
+      .mockResolvedValueOnce(makeOkResponse([{ ...sampleIssue, key: "PROJ2-1" }])); // PROJ2 search
     prismaMock.jiraTicket.upsert.mockResolvedValue({} as any);
 
     await collectJiraTickets();
@@ -149,7 +149,7 @@ describe("jira collector", () => {
   it("初回取得時（DBにデータなし）は JIRA_INITIAL_FETCH_DAYS 日分のみ取得する", async () => {
     process.env.JIRA_INITIAL_FETCH_DAYS = "30";
     prismaMock.jiraTicket.findFirst.mockResolvedValue(null); // 初回
-    fetchMock.mockResolvedValueOnce(makeOkResponse([], 0));
+    fetchMock.mockResolvedValueOnce(makeOkResponse([]));
 
     await collectJiraTickets();
 

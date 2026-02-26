@@ -4,7 +4,8 @@ import { collectJiraTickets } from "../collectors/jira";
 import { collectCalendarEvents } from "../collectors/google-calendar";
 import { prisma } from "../db/client";
 
-let isInitialized = false;
+// Next.js のホットリロードでモジュールが再初期化されてもフラグが消えないよう global に保持
+const g = global as unknown as { __schedulerInitialized?: boolean };
 
 export async function runSync(): Promise<{ success: boolean; message: string }> {
   const log = await prisma.syncLog.create({
@@ -40,10 +41,11 @@ export async function runSync(): Promise<{ success: boolean; message: string }> 
 }
 
 export function initScheduler(): void {
-  if (isInitialized) return;
-  isInitialized = true;
+  // global フラグで多重登録を防ぐ（ホットリロード後もリセットされない）
+  if (g.__schedulerInitialized) return;
+  g.__schedulerInitialized = true;
 
-  // Run every hour
+  // 毎時0分に自動同期
   cron.schedule("0 * * * *", async () => {
     console.log("[Scheduler] Triggered hourly sync");
     await runSync();

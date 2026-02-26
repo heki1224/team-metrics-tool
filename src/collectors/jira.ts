@@ -22,9 +22,8 @@ interface JiraIssue {
 
 interface JiraSearchResponse {
   issues: JiraIssue[];
-  total: number;
-  startAt: number;
-  maxResults: number;
+  nextPageToken?: string; // 新しいカーソルベースのページネーション
+  isLast?: boolean;       // 最後のページかどうかのフラグ
 }
 
 async function jiraFetch<T>(path: string, retries = 3): Promise<T> {
@@ -97,15 +96,17 @@ async function collectTicketsForProject(projectKey: string): Promise<void> {
     console.log(`[Jira] 初回取得: 過去${initialFetchDays}日分のチケットを取得します (project: ${projectKey})`);
   }
 
-  const jql = `${baseJql} ORDER BY created DESC`;
-  let startAt = 0;
+  const jql = `${baseJql} ORDER BY updated DESC`;
+  let nextPageToken: string | undefined = undefined;
   const maxResults = 100;
 
   while (true) {
     const encodedJql = encodeURIComponent(jql);
     const fields = "summary,issuetype,status,priority,assignee,reporter,created,updated,resolutiondate,labels,story_points,customfield_10016";
+    // nextPageToken がある場合はクエリパラメータに含める
+    const pageParam: string = nextPageToken ? `&nextPageToken=${encodeURIComponent(nextPageToken)}` : "";
     const data = await jiraFetch<JiraSearchResponse>(
-      `/search/jql?jql=${encodedJql}&startAt=${startAt}&maxResults=${maxResults}&fields=${fields}`
+      `/search/jql?jql=${encodedJql}&maxResults=${maxResults}&fields=${fields}${pageParam}`
     );
 
     if (data.issues.length === 0) break;
@@ -150,8 +151,9 @@ async function collectTicketsForProject(projectKey: string): Promise<void> {
       });
     }
 
-    if (startAt + data.issues.length >= data.total) break;
-    startAt += maxResults;
+    // 最後のページに達したら終了（isLast: true または nextPageToken なし）
+    if (data.isLast !== false || !data.nextPageToken) break;
+    nextPageToken = data.nextPageToken;
   }
 
   // 論理削除チェック（Jira 側で削除されたチケットを soft delete 処理）
