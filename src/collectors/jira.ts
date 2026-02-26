@@ -27,7 +27,7 @@ interface JiraSearchResponse {
   maxResults: number;
 }
 
-async function jiraFetch<T>(path: string): Promise<T> {
+async function jiraFetch<T>(path: string, retries = 3): Promise<T> {
   const baseUrl = process.env.JIRA_BASE_URL;
   const email = process.env.JIRA_EMAIL;
   const token = process.env.JIRA_API_TOKEN;
@@ -48,6 +48,17 @@ async function jiraFetch<T>(path: string): Promise<T> {
       "Content-Type": "application/json",
     },
   });
+
+  // レート制限（429）の場合は指数バックオフでリトライ
+  if (res.status === 429 && retries > 0) {
+    const retryAfter = res.headers.get("Retry-After");
+    const waitMs = retryAfter
+      ? parseInt(retryAfter, 10) * 1000
+      : (4 - retries) * 5000; // 5秒 → 10秒 → 15秒
+    console.warn(`[Jira] レート制限 (429)。${waitMs / 1000}秒後にリトライします... (残り${retries}回)`);
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+    return jiraFetch<T>(path, retries - 1);
+  }
 
   if (!res.ok) {
     const text = await res.text();
