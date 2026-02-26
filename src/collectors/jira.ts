@@ -54,7 +54,7 @@ async function jiraFetch<T>(path: string, retries = 3): Promise<T> {
     const retryAfter = res.headers.get("Retry-After");
     const waitMs = retryAfter
       ? parseInt(retryAfter, 10) * 1000
-      : (4 - retries) * 5000; // 5秒 → 10秒 → 15秒
+      : (4 - retries) * 30000; // 30秒 → 60秒 → 90秒
     console.warn(`[Jira] レート制限 (429)。${waitMs / 1000}秒後にリトライします... (残り${retries}回)`);
     await new Promise((resolve) => setTimeout(resolve, waitMs));
     return jiraFetch<T>(path, retries - 1);
@@ -107,6 +107,9 @@ async function collectTicketsForProject(projectKey: string): Promise<void> {
     );
 
     if (data.issues.length === 0) break;
+
+    // レート制限を避けるため、ページ間に 1 秒のインターバルを設ける
+    await new Promise((resolve) => setTimeout(resolve, 1000));
 
     for (const issue of data.issues) {
       const f = issue.fields;
