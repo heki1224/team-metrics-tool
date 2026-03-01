@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.0.0 (2026-03-01)
+
+
+### Bug Fixes
+
+* **collectors:** add initial fetch period limit for GitHub and Google Calendar ([0eb10dc](https://github.com/heki1224/team-metrics-tool/commit/0eb10dc922e57347acc073f5b0963edd8471ce3a))
+* **deps:** downgrade eslint from v10 to v9 to restore CI ([#8](https://github.com/heki1224/team-metrics-tool/issues/8)) ([9990b8a](https://github.com/heki1224/team-metrics-tool/commit/9990b8a4370585d39f7965dc1a2caa78c00ce7da))
+* **jira:** add exponential backoff retry for 429 rate limit errors ([baa5753](https://github.com/heki1224/team-metrics-tool/commit/baa57531312bc949ab76d6ef7132057826d56f45))
+* **jira:** enforce minimum 30/60/90s backoff regardless of Retry-After header ([97313f3](https://github.com/heki1224/team-metrics-tool/commit/97313f3dfa7951c689e46195c9dadd212af020d7))
+* **jira:** increase retry backoff to 30/60/90s and add 1s page interval ([16eb0ac](https://github.com/heki1224/team-metrics-tool/commit/16eb0accee96eb5a1dc82f8d1d5e7ccc9d82912c))
+* **jira:** migrate deprecated /search endpoint to /search/jql ([4bfbaaa](https://github.com/heki1224/team-metrics-tool/commit/4bfbaaa57b6cd8374498039f8bffd0ec0a2a37e8))
+* **jira:** migrate to cursor-based pagination (nextPageToken) and fix scheduler hot-reload duplication ([338db1c](https://github.com/heki1224/team-metrics-tool/commit/338db1c1df5ef0a3bb0eaf5d2d8b78ad70bbd6aa))
+* **jira:** reduce maxResults to 25 and increase page interval to 2s ([791ca3c](https://github.com/heki1224/team-metrics-tool/commit/791ca3cf15d378bd6ad62c0c47164dc409525022))
+* **jira:** support multiple project keys and limit initial fetch period ([15a760d](https://github.com/heki1224/team-metrics-tool/commit/15a760dcd892a1b5b2c1a73c4c25789e6911bbed))
+
+
+### Reverts
+
+* **jira:** restore maxResults to 100 and page interval to 1s ([6891235](https://github.com/heki1224/team-metrics-tool/commit/68912355d3c81a912a28bea015ff2be8b75b617a))
+
 ## [1.1.0](https://github.com/heki1224/team-metrics-tool/compare/v1.0.3...v1.1.0) (2026-02-25)
 
 
