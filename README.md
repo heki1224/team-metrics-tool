@@ -310,7 +310,7 @@ src/
     google-calendar.test.ts    (9 tests) — Google Calendar collector
   lib/__tests__/
     rateLimit.test.ts          (5 tests) — Rate limiter + cleanup behavior
-    validateEnv.test.ts       (15 tests) — GitHub config validation
+    validateEnv.test.ts       (18 tests) — GitHub config validation
 app/api/__tests__/
   metrics.route.test.ts        (4 tests) — /api/metrics route
   sync.route.test.ts           (3 tests) — /api/sync + rate limiting
