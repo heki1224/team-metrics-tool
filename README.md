@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 [![Next.js](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-blue)](https://www.typescriptlang.org)
-[![Tests](https://img.shields.io/badge/Tests-59%20passed-brightgreen)](#tests)
+[![Tests](https://img.shields.io/badge/Tests-67%20passed-brightgreen)](#tests)
 
 ---
 
