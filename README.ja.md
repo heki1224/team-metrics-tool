@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 [![Next.js](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-blue)](https://www.typescriptlang.org)
-[![Tests](https://img.shields.io/badge/Tests-59%20passed-brightgreen)](#テスト)
+[![Tests](https://img.shields.io/badge/Tests-67%20passed-brightgreen)](#テスト)
 
 ---
 
@@ -292,7 +292,7 @@ npm run dev
 ## テスト
 
 ```bash
-npm test              # 全テスト実行（59テスト）
+npm test              # 全テスト実行（67テスト）
 npm run test:watch    # ウォッチモード
 npm run test:coverage # カバレッジレポート
 ```
@@ -303,14 +303,14 @@ npm run test:coverage # カバレッジレポート
 src/
   metrics/__tests__/
     four-keys.test.ts          (6 tests) — DORA 指標計算
-    space.test.ts              (5 tests) — SPACE スコア計算
+    space.test.ts              (6 tests) — SPACE スコア計算
   collectors/__tests__/
-    github.test.ts             (7 tests) — GitHub コレクター
-    jira.test.ts               (5 tests) — Jira コレクター + SSRF
+    github.test.ts             (8 tests) — GitHub コレクター
+    jira.test.ts               (8 tests) — Jira コレクター + SSRF
     google-calendar.test.ts    (9 tests) — Google Calendar コレクター
   lib/__tests__/
     rateLimit.test.ts          (5 tests) — Rate limiter + クリーンアップ挙動
-    validateEnv.test.ts       (15 tests) — GitHub 設定バリデーション
+    validateEnv.test.ts       (18 tests) — GitHub 設定バリデーション
 app/api/__tests__/
   metrics.route.test.ts        (4 tests) — /api/metrics ルート
   sync.route.test.ts           (3 tests) — /api/sync + rate limit
