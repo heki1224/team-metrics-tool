@@ -37,14 +37,7 @@ To help us triage and respond quickly, please include:
 
 ## Response Process
 
-| Stage | Timeline |
-|-------|----------|
-| Acknowledgement | Within 48 hours |
-| Triage & severity assessment | Within 5 business days |
-| Fix development & testing | Depends on severity (critical: ASAP) |
-| Security advisory published | After fix is released |
-
-We follow [Coordinated Vulnerability Disclosure (CVD)](https://en.wikipedia.org/wiki/Coordinated_vulnerability_disclosure). We ask that you keep the vulnerability confidential until a fix has been released.
+This is a personal project maintained by a single developer. Vulnerabilities will be addressed on a best-effort basis as soon as possible. Please keep the vulnerability confidential until a fix has been released.
 
 ---
 
@@ -65,14 +58,19 @@ This project applies the following security controls:
 - `.env*` files are excluded from version control via `.gitignore`
 
 ### HTTP Security Headers
-- Security headers (CSP, X-Frame-Options, etc.) are configured in `next.config.ts`
+- The following headers are configured in `next.config.ts` for all routes:
+  - `X-Content-Type-Options: nosniff`
+  - `X-Frame-Options: DENY`
+  - `X-XSS-Protection: 1; mode=block`
+  - `Referrer-Policy: strict-origin-when-cross-origin`
+  - `Permissions-Policy: camera=(), microphone=(), geolocation=()`
 
 ### Dependency Management
 - [Dependabot](../.github/dependabot.yml) performs weekly dependency scans (every Monday 09:00 JST)
 - Known moderate vulnerabilities from `@prisma/dev` (dev-only, no production runtime impact) are tracked and pending upstream resolution
 
 ### Development Workflow
-- `main` branch is protected: direct pushes are prohibited, PR reviews and CI (Test / Typecheck / Lint / Build) are required
+- `main` branch is protected: direct pushes are prohibited, CI checks (Test / Typecheck / Lint / Build) must pass before merging
 - Release versioning follows [Conventional Commits](https://www.conventionalcommits.org/) and is automated via release-please
 
 ---
