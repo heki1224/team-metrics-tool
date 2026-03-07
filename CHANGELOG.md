@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.0.1](https://github.com/heki1224/team-metrics-tool/compare/v1.0.0...v1.0.1) (2026-03-07)
+
+
+### Bug Fixes
+
+* **github:** add NaN guard for GITHUB_INITIAL_FETCH_DAYS in all collectors ([4e2eed3](https://github.com/heki1224/team-metrics-tool/commit/4e2eed380ffc44a07792713dc2445d34727b91fe))
+* resolve bugs, N+1 queries, and security gaps found in code review ([0ca38d7](https://github.com/heki1224/team-metrics-tool/commit/0ca38d702f33342d0f1afce1059f020291169c70))
+* resolve bugs, N+1 queries, and security gaps found in code review ([4515957](https://github.com/heki1224/team-metrics-tool/commit/4515957bf79783c8c7d265da6a998b3e62e843b9))
+* **validateEnv:** revert [::1] removal — WHATWG URL preserves brackets in hostname ([7519d8e](https://github.com/heki1224/team-metrics-tool/commit/7519d8e0be392d401ee4c91f337520a455809f9f))
+
 ## 1.0.0 (2026-03-01)
 
 
