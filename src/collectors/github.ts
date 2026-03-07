@@ -25,7 +25,8 @@ export async function collectDeployments(repo: string): Promise<void> {
   if (!org) throw new Error("GITHUB_ORG is not set");
 
   // 初回取得期間の上限（GITHUB_INITIAL_FETCH_DAYS、デフォルト90日）
-  const initialFetchDays = parseInt(process.env.GITHUB_INITIAL_FETCH_DAYS ?? "90", 10);
+  const parsedFetchDays = parseInt(process.env.GITHUB_INITIAL_FETCH_DAYS ?? "90", 10);
+  const initialFetchDays = isNaN(parsedFetchDays) ? 90 : parsedFetchDays;
   const latestDeployment = await prisma.deployment.findFirst({
     where: { repo },
     orderBy: { syncedAt: "desc" },
@@ -90,7 +91,8 @@ export async function collectReleases(repo: string): Promise<void> {
   if (!org) throw new Error("GITHUB_ORG is not set");
 
   // 初回取得期間の上限（GITHUB_INITIAL_FETCH_DAYS、デフォルト90日）
-  const initialFetchDays = parseInt(process.env.GITHUB_INITIAL_FETCH_DAYS ?? "90", 10);
+  const parsedFetchDays = parseInt(process.env.GITHUB_INITIAL_FETCH_DAYS ?? "90", 10);
+  const initialFetchDays = isNaN(parsedFetchDays) ? 90 : parsedFetchDays;
   const latestRelease = await prisma.deployment.findFirst({
     where: { repo, id: { startsWith: "release-" } },
     orderBy: { syncedAt: "desc" },
@@ -141,7 +143,8 @@ export async function collectPullRequests(repo: string): Promise<void> {
   if (!org) throw new Error("GITHUB_ORG is not set");
 
   // 初回取得期間の上限（GITHUB_INITIAL_FETCH_DAYS、デフォルト90日）
-  const initialFetchDays = parseInt(process.env.GITHUB_INITIAL_FETCH_DAYS ?? "90", 10);
+  const parsedFetchDays = parseInt(process.env.GITHUB_INITIAL_FETCH_DAYS ?? "90", 10);
+  const initialFetchDays = isNaN(parsedFetchDays) ? 90 : parsedFetchDays;
 
   const latestPR = await prisma.pullRequest.findFirst({
     where: { repo },
@@ -286,7 +289,8 @@ export async function collectCommits(repo: string): Promise<void> {
   });
 
   // 初回取得期間の上限（GITHUB_INITIAL_FETCH_DAYS、デフォルト90日）
-  const initialFetchDays = parseInt(process.env.GITHUB_INITIAL_FETCH_DAYS ?? "90", 10);
+  const parsedFetchDays = parseInt(process.env.GITHUB_INITIAL_FETCH_DAYS ?? "90", 10);
+  const initialFetchDays = isNaN(parsedFetchDays) ? 90 : parsedFetchDays;
   const since = new Date();
   if (latestCommit) {
     // 1day overlap
