@@ -62,9 +62,10 @@ export function validateJiraUrl(url: string | undefined): void {
 
   const hostname = parsed.hostname;
 
-  // プライベート IP / localhost を拒否
+  // プライベート IP / localhost を拒否（IPv4・IPv6・リンクローカル・メタデータエンドポイント含む）
   if (
-    /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(hostname)
+    /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.0\.0\.0)/.test(hostname) ||
+    hostname === "[::1]"
   ) {
     throw new Error(
       "JIRA_BASE_URL must not point to internal addresses (SSRF protection)"

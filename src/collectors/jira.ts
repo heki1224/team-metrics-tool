@@ -152,7 +152,7 @@ async function collectTicketsForProject(projectKey: string): Promise<void> {
     }
 
     // 最後のページに達したら終了（isLast: true または nextPageToken なし）
-    if (data.isLast !== false || !data.nextPageToken) break;
+    if (data.isLast === true || !data.nextPageToken) break;
     nextPageToken = data.nextPageToken;
   }
 

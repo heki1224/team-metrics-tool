@@ -146,6 +146,35 @@ describe("jira collector", () => {
     expect(prismaMock.jiraTicket.upsert).toHaveBeenCalledTimes(2);
   });
 
+  it("isLast が undefined の場合（旧 API）でも nextPageToken でページネーションを継続する", async () => {
+    const page1Issues = Array.from({ length: 50 }, (_, i) => ({
+      ...sampleIssue,
+      id: String(10000 + i),
+      key: `TEST-${i}`,
+    }));
+    const page2Issues = [{ ...sampleIssue, id: "20001", key: "TEST-100" }];
+
+    // isLast が undefined（古い Jira API）でも nextPageToken がある限り継続
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ issues: page1Issues, nextPageToken: "cursor-next", isLast: undefined }),
+        text: async () => "",
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ issues: page2Issues, nextPageToken: undefined, isLast: undefined }),
+        text: async () => "",
+      });
+
+    prismaMock.jiraTicket.upsert.mockResolvedValue({} as any);
+
+    await collectJiraTickets();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(prismaMock.jiraTicket.upsert).toHaveBeenCalledTimes(51);
+  });
+
   it("初回取得時（DBにデータなし）は JIRA_INITIAL_FETCH_DAYS 日分のみ取得する", async () => {
     process.env.JIRA_INITIAL_FETCH_DAYS = "30";
     prismaMock.jiraTicket.findFirst.mockResolvedValue(null); // 初回

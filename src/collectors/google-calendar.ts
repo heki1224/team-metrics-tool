@@ -159,7 +159,8 @@ export async function collectCalendarEvents(): Promise<void> {
       const attendees = event.attendees ?? [];
       const attendeeCount = attendees.length;
       const selfAttendee = attendees.find((a) => a.self);
-      const attendeeStatus = selfAttendee?.responseStatus ?? "accepted";
+      // selfAttendee が未定義（招待されていない会議）は "unknown" にして accepted フィルタで除外させる
+      const attendeeStatus = selfAttendee?.responseStatus ?? (attendees.length === 0 ? "accepted" : "unknown");
 
       await prisma.calendarEvent.upsert({
         where: { id: event.id },

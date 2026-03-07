@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { validateGithubConfig } from "../validateEnv";
+import { validateGithubConfig, validateJiraUrl } from "../validateEnv";
 
 const originalEnv = process.env;
 
@@ -14,6 +14,40 @@ beforeEach(() => {
 
 afterEach(() => {
   process.env = originalEnv;
+});
+
+describe("validateJiraUrl", () => {
+  it("undefined は許可（Jira 未設定は OK）", () => {
+    expect(() => validateJiraUrl(undefined)).not.toThrow();
+  });
+
+  it("有効な atlassian.net URL は許可", () => {
+    expect(() => validateJiraUrl("https://my-org.atlassian.net")).not.toThrow();
+  });
+
+  it("HTTP は拒否", () => {
+    expect(() => validateJiraUrl("http://my-org.atlassian.net")).toThrow("HTTPS");
+  });
+
+  it("非 atlassian.net ドメインは拒否", () => {
+    expect(() => validateJiraUrl("https://evil.example.com")).toThrow("atlassian.net");
+  });
+
+  it("127.x.x.x（ループバック）は拒否", () => {
+    expect(() => validateJiraUrl("https://127.0.0.1")).toThrow("internal");
+  });
+
+  it("169.254.x.x（AWS メタデータエンドポイント）は拒否", () => {
+    expect(() => validateJiraUrl("https://169.254.169.254")).toThrow("internal");
+  });
+
+  it("0.0.0.0 は拒否", () => {
+    expect(() => validateJiraUrl("https://0.0.0.0")).toThrow("internal");
+  });
+
+  it("IPv6 ::1（ループバック）は拒否", () => {
+    expect(() => validateJiraUrl("https://[::1]")).toThrow("internal");
+  });
 });
 
 describe("validateGithubConfig", () => {

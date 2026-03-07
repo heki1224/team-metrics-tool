@@ -176,7 +176,32 @@ describe("google-calendar collector", () => {
     );
   });
 
-  it("8. トークンキャッシュ有効時は OAuth2 エンドポイントを呼ばない", async () => {
+  it("8. 参加者リストに self がいない場合は attendeeStatus が unknown になる", async () => {
+    // 自分が招待されていない会議（self フラグなし）
+    const noSelfEvent = {
+      ...baseEvent,
+      id: "evt-no-self",
+      attendees: [
+        { responseStatus: "accepted" },
+        { responseStatus: "accepted" },
+      ],
+    };
+    fetchMock
+      .mockResolvedValueOnce(TOKEN_RESPONSE)
+      .mockResolvedValueOnce(makeEventsResponse([noSelfEvent]));
+
+    prismaMock.calendarEvent.upsert.mockResolvedValue({} as any);
+
+    await collectCalendarEvents();
+
+    expect(prismaMock.calendarEvent.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({ attendeeStatus: "unknown" }),
+      })
+    );
+  });
+
+  it("9. トークンキャッシュ有効時は OAuth2 エンドポイントを呼ばない", async () => {
     // First call: sets the cache
     fetchMock
       .mockResolvedValueOnce(TOKEN_RESPONSE)
