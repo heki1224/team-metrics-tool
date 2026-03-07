@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 [![Next.js](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-blue)](https://www.typescriptlang.org)
-[![Tests](https://img.shields.io/badge/Tests-67%20passed-brightgreen)](#テスト)
+[![Tests](https://img.shields.io/badge/Tests-82%20passed-brightgreen)](#テスト)
 
 ---
 
@@ -292,7 +292,7 @@ npm run dev
 ## テスト
 
 ```bash
-npm test              # 全テスト実行（67テスト）
+npm test              # 全テスト実行（82テスト）
 npm run test:watch    # ウォッチモード
 npm run test:coverage # カバレッジレポート
 ```
@@ -306,13 +306,14 @@ src/
     space.test.ts              (6 tests) — SPACE スコア計算
   collectors/__tests__/
     github.test.ts             (8 tests) — GitHub コレクター
-    jira.test.ts               (8 tests) — Jira コレクター + SSRF
-    google-calendar.test.ts    (9 tests) — Google Calendar コレクター
+    jira.test.ts               (9 tests) — Jira コレクター + ページネーション + SSRF
+    google-calendar.test.ts   (10 tests) — Google Calendar コレクター + attendeeStatus
   lib/__tests__/
     rateLimit.test.ts          (5 tests) — Rate limiter + クリーンアップ挙動
-    validateEnv.test.ts       (18 tests) — GitHub 設定バリデーション
+    validateEnv.test.ts       (26 tests) — GitHub 設定 + Jira URL SSRF バリデーション（169.254/0.0.0.0/::1）
 app/api/__tests__/
   metrics.route.test.ts        (4 tests) — /api/metrics ルート
+  space.route.test.ts          (5 tests) — /api/space ルート + NaN バリデーション
   sync.route.test.ts           (3 tests) — /api/sync + rate limit
 ```
 
@@ -324,7 +325,7 @@ app/api/__tests__/
 
 | 対策 | 内容 |
 |------|------|
-| SSRF 防止 | `JIRA_BASE_URL` を `*.atlassian.net` に限定（`src/lib/validateEnv.ts`） |
+| SSRF 防止 | `JIRA_BASE_URL` を `*.atlassian.net` に限定。`169.254.x.x`（AWS メタデータ）・`0.0.0.0`・IPv6 `::1` も拒否（`src/lib/validateEnv.ts`） |
 | GitHub 入力バリデーション | `GITHUB_ORG` / `GITHUB_REPOS` を Octokit 呼び出し前に形式検証。パストラバーサル・特殊文字を拒否（`src/lib/validateEnv.ts`） |
 | Rate Limiting | `POST /api/sync` — IP ベース 5分間3回まで。期限切れエントリを100回ごとに自動削除（`src/lib/rateLimit.ts`） |
 | セキュリティヘッダー | `X-Frame-Options: DENY` / `X-Content-Type-Options: nosniff` 等（`next.config.ts`） |

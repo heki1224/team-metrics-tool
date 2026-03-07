@@ -122,27 +122,37 @@ export async function calcFourKeys(periodDays: number): Promise<FourKeysMetrics>
   const leadTimes: number[] = [];
   const deployedPRs: Array<{ createdAt: Date; deployedAt: Date }> = [];
 
-  for (const pr of mergedPRs) {
-    if (!pr.mergedAt) continue;
-
-    // First successful deployment after the PR was merged
-    const deployment = await prisma.deployment.findFirst({
-      where: {
-        repo: pr.repo,
-        status: "success",
-        createdAt: { gte: pr.mergedAt },
-      },
+  if (mergedPRs.length > 0) {
+    // N+1 解消: マージ済み PR の最古 mergedAt 以降のデプロイを一括取得
+    const earliestMerged = mergedPRs.reduce<Date>(
+      (min, pr) => (pr.mergedAt! < min ? pr.mergedAt! : min),
+      mergedPRs[0].mergedAt!
+    );
+    const leadTimeDeployments = await prisma.deployment.findMany({
+      where: { status: "success", createdAt: { gte: earliestMerged } },
       orderBy: { createdAt: "asc" },
     });
 
-    if (!deployment) continue;
+    // リポジトリ別にグループ化して O(1) で検索
+    const deploymentsByRepo = new Map<string, typeof leadTimeDeployments>();
+    for (const d of leadTimeDeployments) {
+      if (!deploymentsByRepo.has(d.repo)) deploymentsByRepo.set(d.repo, []);
+      deploymentsByRepo.get(d.repo)!.push(d);
+    }
 
-    // Time from PR creation (approximation of first commit) to deployment
-    const hours =
-      (deployment.createdAt.getTime() - pr.createdAt.getTime()) / (1000 * 60 * 60);
-    if (hours > 0) {
-      leadTimes.push(hours);
-      deployedPRs.push({ createdAt: pr.createdAt, deployedAt: deployment.createdAt });
+    for (const pr of mergedPRs) {
+      if (!pr.mergedAt) continue;
+      const repoDeployments = deploymentsByRepo.get(pr.repo) ?? [];
+      const deployment = repoDeployments.find((d) => d.createdAt >= pr.mergedAt!);
+      if (!deployment) continue;
+
+      // Time from PR creation (approximation of first commit) to deployment
+      const hours =
+        (deployment.createdAt.getTime() - pr.createdAt.getTime()) / (1000 * 60 * 60);
+      if (hours > 0) {
+        leadTimes.push(hours);
+        deployedPRs.push({ createdAt: pr.createdAt, deployedAt: deployment.createdAt });
+      }
     }
   }
 
@@ -165,18 +175,21 @@ export async function calcFourKeys(periodDays: number): Promise<FourKeysMetrics>
   const mttrValues: number[] = [];
   let totalDeploymentRelatedIncidents = 0;
 
+  // N+1 解消: インシデント期間をカバーする拡張範囲で一括取得（since - 48h）
+  const extendedSince = new Date(since.getTime() - 48 * 60 * 60 * 1000);
+  const allSuccessDeployments = await prisma.deployment.findMany({
+    where: { status: "success", createdAt: { gte: extendedSince } },
+  });
+
   for (const incident of incidents) {
     const fortyEightHoursBefore = new Date(
       incident.createdAt.getTime() - 48 * 60 * 60 * 1000
     );
 
-    // Find deployments that happened up to 48 hours before the incident
-    const relatedDeployments = await prisma.deployment.findMany({
-      where: {
-        status: "success",
-        createdAt: { gte: fortyEightHoursBefore, lte: incident.createdAt },
-      },
-    });
+    // メモリ内で 48h フィルタを適用
+    const relatedDeployments = allSuccessDeployments.filter(
+      (d) => d.createdAt >= fortyEightHoursBefore && d.createdAt <= incident.createdAt
+    );
 
     if (relatedDeployments.length > 0) {
       for (const d of relatedDeployments) {

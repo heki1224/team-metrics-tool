@@ -48,14 +48,16 @@ describe("calcFourKeys", () => {
     expect(result.deploymentFrequency.rating).toBe("elite");
   });
 
-  it("PR の createdAt から デプロイ日時(findAll 以降の findFirst)で lead time を計算する", async () => {
+  it("PR の createdAt から デプロイ日時で lead time を計算する", async () => {
     const now = new Date();
     const prCreatedAt = new Date(now.getTime() - 2 * 60 * 60 * 1000); // 2時間前
     const prMergedAt = new Date(now.getTime() - 1 * 60 * 60 * 1000); // 1時間前
     const deployedAt = now;
 
-    prismaMock.deployment.findMany.mockResolvedValue([]);
-    prismaMock.deployment.findFirst.mockResolvedValue({ createdAt: deployedAt } as any);
+    prismaMock.deployment.findMany
+      .mockResolvedValueOnce([]) // deployment frequency
+      .mockResolvedValueOnce([{ createdAt: deployedAt, repo: "test-repo" }] as any) // lead time
+      .mockResolvedValueOnce([]); // CFR extended range
 
     prismaMock.pullRequest.findMany.mockResolvedValue([
       {
@@ -76,16 +78,22 @@ describe("calcFourKeys", () => {
   });
 
   it("デプロイに結びつく Incident 割合が CFR になる", async () => {
+    const now = new Date();
+    const periodDeployments = Array.from({ length: 10 }, (_, i) => ({
+      id: `d${i}`,
+      createdAt: new Date(now.getTime() - i * 60 * 1000),
+    }));
+
     prismaMock.deployment.findMany
-      .mockResolvedValueOnce(Array.from({ length: 10 }, (_, i) => ({ id: `d${i}`, createdAt: new Date() })) as any)
-      .mockResolvedValueOnce([{ id: "d1" }] as any)
-      .mockResolvedValueOnce([{ id: "d2" }] as any);
+      .mockResolvedValueOnce(periodDeployments as any) // deployment frequency
+      // mergedPRs が空なので lead time の findMany は呼ばれない
+      .mockResolvedValueOnce([{ id: "d1", createdAt: now }, { id: "d2", createdAt: now }] as any); // CFR extended range
 
     prismaMock.pullRequest.findMany.mockResolvedValue([]);
 
     prismaMock.jiraTicket.findMany.mockResolvedValue([
-      { id: "i1", createdAt: new Date() },
-      { id: "i2", createdAt: new Date() }
+      { id: "i1", createdAt: now },
+      { id: "i2", createdAt: now },
     ] as any);
 
     const result = await calcFourKeys(30);
@@ -100,10 +108,13 @@ describe("calcFourKeys", () => {
     const now = new Date();
     const createdAt = new Date(now.getTime() - 2 * 60 * 60 * 1000); // 2時間前
     const resolvedAt = now;
+    // デプロイはインシデント発生の1秒前
+    const deploymentCreatedAt = new Date(createdAt.getTime() - 1000);
 
     prismaMock.deployment.findMany
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([{ id: "d1", createdAt: new Date(createdAt.getTime() - 1000) }] as any);
+      .mockResolvedValueOnce([]) // deployment frequency
+      // mergedPRs が空なので lead time の findMany は呼ばれない
+      .mockResolvedValueOnce([{ id: "d1", createdAt: deploymentCreatedAt }] as any); // CFR extended range
 
     prismaMock.pullRequest.findMany.mockResolvedValue([]);
     prismaMock.jiraTicket.findMany.mockResolvedValue([

@@ -47,6 +47,7 @@ This project applies the following security controls:
 
 ### Input Validation & SSRF Prevention
 - `JIRA_BASE_URL` is validated by `validateJiraUrl()` — only `https://` URIs under `atlassian.net` are permitted (customizable via `ALLOWED_JIRA_DOMAINS`)
+- Private and link-local addresses are explicitly blocked: `127.x.x.x`, `10.x.x.x`, `192.168.x.x`, `172.16–31.x.x`, `169.254.x.x` (AWS/GCP metadata endpoint), `0.0.0.0`, and IPv6 loopback `::1` / `[::1]`
 - `GITHUB_ORG` and `GITHUB_REPOS` are validated by `validateGithubConfig()` to reject path traversal and special characters
 
 ### Rate Limiting

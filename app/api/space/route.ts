@@ -3,10 +3,8 @@ import { calcSPACE } from "../../../src/metrics/space";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
-  const period = Math.min(
-    365,
-    Math.max(1, parseInt(searchParams.get("period") ?? "30", 10))
-  );
+  const raw = parseInt(searchParams.get("period") ?? "30", 10);
+  const period = Math.min(365, Math.max(1, isNaN(raw) ? 30 : raw));
 
   try {
     const metrics = await calcSPACE(period);

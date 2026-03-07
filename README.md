@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 [![Next.js](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-blue)](https://www.typescriptlang.org)
-[![Tests](https://img.shields.io/badge/Tests-67%20passed-brightgreen)](#tests)
+[![Tests](https://img.shields.io/badge/Tests-82%20passed-brightgreen)](#tests)
 
 ---
 
@@ -292,7 +292,7 @@ Manual sync is available via `POST /api/sync` or the "Sync Now" button in the UI
 ## Tests
 
 ```bash
-npm test              # Run all tests (67 tests)
+npm test              # Run all tests (82 tests)
 npm run test:watch    # Watch mode
 npm run test:coverage # Coverage report
 ```
@@ -306,13 +306,14 @@ src/
     space.test.ts              (6 tests) — SPACE score calculations
   collectors/__tests__/
     github.test.ts             (8 tests) — GitHub collector + initial fetch period
-    jira.test.ts               (8 tests) — Jira collector + multi-project + SSRF validation
-    google-calendar.test.ts    (9 tests) — Google Calendar collector
+    jira.test.ts               (9 tests) — Jira collector + pagination + multi-project + SSRF validation
+    google-calendar.test.ts   (10 tests) — Google Calendar collector + attendeeStatus
   lib/__tests__/
     rateLimit.test.ts          (5 tests) — Rate limiter + cleanup behavior
-    validateEnv.test.ts       (18 tests) — GitHub config validation
+    validateEnv.test.ts       (26 tests) — GitHub config + Jira URL SSRF validation (169.254/0.0.0.0/::1)
 app/api/__tests__/
   metrics.route.test.ts        (4 tests) — /api/metrics route
+  space.route.test.ts          (5 tests) — /api/space route + NaN validation
   sync.route.test.ts           (3 tests) — /api/sync + rate limiting
 ```
 
@@ -324,7 +325,7 @@ app/api/__tests__/
 
 | Measure | Details |
 |---------|---------|
-| SSRF Prevention | `JIRA_BASE_URL` restricted to `*.atlassian.net` (`src/lib/validateEnv.ts`) |
+| SSRF Prevention | `JIRA_BASE_URL` restricted to `*.atlassian.net`; blocks private IPs including `169.254.x.x` (AWS metadata), `0.0.0.0`, IPv6 `::1` (`src/lib/validateEnv.ts`) |
 | GitHub Input Validation | `GITHUB_ORG` / `GITHUB_REPOS` format-validated before Octokit calls; rejects path traversal and special characters (`src/lib/validateEnv.ts`) |
 | Rate Limiting | `POST /api/sync` — IP-based, 3 requests per 5 minutes; expired entries auto-cleaned every 100 calls (`src/lib/rateLimit.ts`) |
 | Security Headers | `X-Frame-Options: DENY` / `X-Content-Type-Options: nosniff` etc. (`next.config.ts`) |
