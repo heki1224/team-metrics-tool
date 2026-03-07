@@ -325,7 +325,7 @@ app/api/__tests__/
 
 | 対策 | 内容 |
 |------|------|
-| SSRF 防止 | `JIRA_BASE_URL` を `*.atlassian.net` に限定。`169.254.x.x`（AWS メタデータ）・`0.0.0.0`・IPv6 `::1` も拒否（`src/lib/validateEnv.ts`） |
+| SSRF 防止 | `JIRA_BASE_URL` を `*.atlassian.net` に限定。すべてのプライベートIPおよびリンクローカルIP（例: `127.x.x.x`, `10.x.x.x`, `169.254.x.x`, `::1`）も拒否（`src/lib/validateEnv.ts`） |
 | GitHub 入力バリデーション | `GITHUB_ORG` / `GITHUB_REPOS` を Octokit 呼び出し前に形式検証。パストラバーサル・特殊文字を拒否（`src/lib/validateEnv.ts`） |
 | Rate Limiting | `POST /api/sync` — IP ベース 5分間3回まで。期限切れエントリを100回ごとに自動削除（`src/lib/rateLimit.ts`） |
 | セキュリティヘッダー | `X-Frame-Options: DENY` / `X-Content-Type-Options: nosniff` 等（`next.config.ts`） |

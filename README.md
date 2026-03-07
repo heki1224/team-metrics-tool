@@ -325,7 +325,7 @@ app/api/__tests__/
 
 | Measure | Details |
 |---------|---------|
-| SSRF Prevention | `JIRA_BASE_URL` restricted to `*.atlassian.net`; blocks private IPs including `169.254.x.x` (AWS metadata), `0.0.0.0`, IPv6 `::1` (`src/lib/validateEnv.ts`) |
+| SSRF Prevention | `JIRA_BASE_URL` restricted to `*.atlassian.net`; blocks all private and link-local IPs (e.g., `127.x.x.x`, `10.x.x.x`, `169.254.x.x`, `::1`) (`src/lib/validateEnv.ts`) |
 | GitHub Input Validation | `GITHUB_ORG` / `GITHUB_REPOS` format-validated before Octokit calls; rejects path traversal and special characters (`src/lib/validateEnv.ts`) |
 | Rate Limiting | `POST /api/sync` — IP-based, 3 requests per 5 minutes; expired entries auto-cleaned every 100 calls (`src/lib/rateLimit.ts`) |
 | Security Headers | `X-Frame-Options: DENY` / `X-Content-Type-Options: nosniff` etc. (`next.config.ts`) |
